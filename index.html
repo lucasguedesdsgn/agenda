@@ -217,7 +217,8 @@ function itemHtml(x){const[c,l]=x.prazo&&!x.done?dueCls(x.prazo):["",""];
 /* ---------- Página Agora ---------- */
 function renderNow(){const{n,nm,cur,nx}=nowInfo(),date=ymd(n);
   const dstr=n.toLocaleDateString("pt-BR",{weekday:"short",day:"numeric",month:"short"}).replace(/^./,c=>c.toUpperCase());
-  const urg=avulsas(date,true).filter(x=>!x.concluida).map(x=>({kind:"dem",key:x.id,t:x.titulo,done:false,urg:x.tipo==="urgencia"}));
+  const lim=cur?mins(cur.fim):nx?mins(nx.inicio):1440;
+  const urg=avulsas(date,true).filter(x=>!x.concluida&&(x.tipo==="urgencia"||!x.hora||x.data<date||mins(x.hora)<lim)).map(x=>({kind:"dem",key:x.id,t:x.titulo+(x.hora&&x.data===date?" · "+hm(x.hora):""),done:false,urg:x.tipo==="urgencia"}));
   let h=`<div class="date">${esc(dstr)}</div>`;
   if(cur){const left=mins(cur.fim)-nm,items=itemsOf(cur,date),all=items.length&&items.every(x=>x.done);
     h+=`<div class="h1">${esc(cur.titulo)}</div><div class="meta">${esc(cli(cur.cliente).nome)} · faltam ${left>=60?Math.floor(left/60)+"h"+(left%60?pad(left%60):""):left+" min"}</div>`;
@@ -381,8 +382,15 @@ $("upB").addEventListener("click",async()=>{if(!$("authF").reportValidity())retu
   $("authM").textContent=r.error?"Não consegui criar: "+r.error.message:"Acesso criado. Avise no Claude para liberar, depois toque em Entrar."});
 let chan=null;function live(){if(chan||!sb)return;chan=sb.channel("agenda").on("postgres_changes",{event:"*",schema:"public"},later).subscribe()}
 
+/* ---------- Tela sempre ligada ---------- */
+let wake=null;
+async function keepAwake(){if(!("wakeLock" in navigator)||wake||document.visibilityState!=="visible")return;
+  try{wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}catch(e){}}
+document.addEventListener("visibilitychange",keepAwake);
+document.addEventListener("pointerdown",keepAwake,{passive:true});
+
 /* ---------- Início ---------- */
-sel=todayDow()||1;buildDial();loadCache();render();tick();P.onChange(P.i);setInterval(tick,1000);
+sel=todayDow()||1;buildDial();loadCache();render();tick();P.onChange(P.i);keepAwake();setInterval(tick,1000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(window.supabase){sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:"agenda-auth"}});
   sb.auth.getSession().then(async({data})=>{if(!data.session){showAuth();return}ok=true;await load();live()})}

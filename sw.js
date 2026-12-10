@@ -1,6 +1,6 @@
 // Guarda a casca do app para abrir sem internet. Os dados vêm do Supabase
 // e ficam num cache local da própria página.
-const VERSION = "agenda-v2";
+const VERSION = "agenda-v3";
 const SHELL = [
   "./",
   "./index.html",
