@@ -191,7 +191,9 @@ function weekStart(){const d=new Date();d.setHours(0,0,0,0);const w=d.getDay();d
 function dateFor(dow){const d=weekStart();d.setDate(d.getDate()+dow-1);return d}
 const todayDow=()=>new Date().getDay();
 const cli=id=>D.clientes[id]||{nome:id};
-const blocosDe=dow=>D.blocos.filter(b=>b.dia===dow).sort((a,b)=>mins(a.inicio)-mins(b.inicio));
+/* Blocos de um dia: os marcados para a data exata substituem a rotina fixa daquele dia */
+const blocosDe=dow=>{const date=ymd(dow===new Date().getDay()?new Date():dateFor(dow));const esp=D.blocos.filter(b=>b.data===date);
+  return (esp.length?esp:D.blocos.filter(b=>b.dia===dow&&!b.data)).sort((a,b)=>mins(a.inicio)-mins(b.inicio))};
 function nowInfo(){const n=new Date(),nm=n.getHours()*60+n.getMinutes(),day=blocosDe(n.getDay());
   return{n,nm,cur:day.find(b=>nm>=mins(b.inicio)&&nm<mins(b.fim)),nx:day.find(b=>mins(b.inicio)>nm)}}
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2400)}
@@ -338,7 +340,7 @@ addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="
 /* ---------- Ações ---------- */
 async function load(){if(!sb||!ok)return;
   const ws=ymd(weekStart()),we=ymd(dateFor(6)),since=new Date(Date.now()-7*864e5).toISOString();
-  const [c,b,d,k,s]=await Promise.all([sb.from("clientes").select("*"),sb.from("blocos").select("*"),
+  const [c,b,d,k,s]=await Promise.all([sb.from("clientes").select("*"),sb.from("blocos").select("*").or(`data.is.null,data.gte.${ws}`),
     sb.from("demandas").select("*").or(`concluida.eq.false,atualizado.gte.${since}`),
     sb.from("checks").select("*").gte("data",ws).lte("data",we),sb.from("sync").select("*").eq("id",1).maybeSingle()]);
   if([c,b,d,k,s].some(r=>r.error)){toast("Sem conexão: mostrando a última versão");return}
